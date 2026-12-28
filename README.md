@@ -15,7 +15,9 @@ It scrapes the public website politely. It does not log in, post forms or reserv
 | `get_car` | Details for one car: equipment list, `heat_pump` / `tow_hitch` / `camera_360` flags with `*_evidence`, battery state of health, WLTP range, warranty (`warranty_months`, 12 or 24), and the dealer's street address and coordinates. |
 
 `get_car` takes an id that `search_cars` returned or a full `spoticar.be` car URL. The site needs the
-URL slug, so a bare id only works after a search in the same session.
+URL slug, so every search stores id → path in `~/.cache/spoticar-mcp/paths.json`. You can move it
+with `SPOTICAR_MCP_CACHE_DIR` or `XDG_CACHE_HOME`. A bare id then works in later sessions too, as long
+as the car has turned up in some search.
 
 In the equipment flags, `true` means the equipment list or the title names the option. The
 `*_evidence` field says which, e.g. `"equipment: Warmtepomp"` or `"title: WP"`. `false` means the
