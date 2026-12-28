@@ -1,0 +1,86 @@
+# spoticar-mcp
+
+A read-only [MCP](https://modelcontextprotocol.io) server (stdio) for the used-car stock of
+[Spoticar Belgium](https://www.spoticar.be/nl), the used-car programme of Stellantis (Peugeot, Opel,
+Citroën, DS, Jeep, Fiat, Alfa Romeo, Lancia, Leapmotor, Abarth). Spoticar dealers also list trade-ins
+of other brands.
+
+It scrapes the public website politely. It does not log in, post forms or reserve cars.
+
+## Tools
+
+| Tool | What it does |
+|---|---|
+| `search_cars` | Searches by `make`, `model`, `fuel`, `price_min`/`price_max`, `year_min`/`year_max`, `km_max`, and `postcode` + `radius_km`. `stellantis_only` drops other brands. Results are sorted by distance (with a postcode) or by price. |
+| `get_car` | Details for one car: equipment list, `heat_pump` / `tow_hitch` / `camera_360` flags, battery state of health, WLTP range, warranty (`warranty_months`, 12 or 24), and the dealer's street address and coordinates. |
+
+`get_car` takes an id that `search_cars` returned or a full `spoticar.be` car URL. The site needs the
+URL slug, so a bare id only works after a search in the same session.
+
+In the equipment flags, `true` means the item is in the dealer's equipment list. `null` means it isn't
+listed, which says nothing about whether the car has it. Dealers often list only a few items.
+
+## Install
+
+Requires [uv](https://docs.astral.sh/uv/).
+
+```bash
+git clone https://github.com/gjoris/spoticar-mcp.git
+cd spoticar-mcp
+uv sync
+claude mcp add --scope user spoticar -- uv run --directory "$PWD" spoticar-mcp
+```
+
+Example prompt: *"Electric Stellantis cars within 50 km of 2590 Berlaar, under €25,000."*
+
+## How it works
+
+- **Lists:** `GET /nl/occasiewagen-kopen?page=N&sort=price_asc&filters[i][key]=value`. The server sends
+  the `energy`, `brand`, `min_price`, `max_price`, `min_year` and `max_km` filters to the site, which
+  applies them. It then walks every page, about 11 cars each, and de-duplicates cars by ad id. Each
+  card holds the price, km, first registration, fuel, warranty and a JSON blob
+  (`multiple_teaser_data`). It also holds the dealer's map pin (`data-lat`/`data-long`).
+- **Details:** `GET /nl/acheter-voiture-occasion/<slug>-<id>`. Specs come from the
+  characteristics blocks, equipment from the "Alle uitrusting" modal, and the dealer and warranty
+  from the page's `dataLayer` JSON and the sales-point block.
+- **Distance:** a straight line from the centroid of your postcode to the dealer's map pin.
+  Postcode centroids are from [GeoNames](https://www.geonames.org/) (CC BY 4.0) and ship in
+  `src/spoticar_mcp/data/be_postcodes.tsv`.
+- **Dealer names:** the label mixes the dealer name with its location, e.g. "Spoticar Barto
+  Turnhout". `name` has the trailing city removed, `label` keeps the original, and `city` has the
+  city. A truncated label is completed from the hidden tooltip.
+- **Politeness:** one request at a time, at least 1 s apart (`SPOTICAR_MIN_INTERVAL_S`, default 1.2).
+  Responses are cached in memory for 30 min (`SPOTICAR_CACHE_TTL_S`). An unfiltered crawl of the
+  whole stock (~5000 cars) is refused.
+- **Safety:** downloaded content is untrusted. It is only parsed with BeautifulSoup and `json`, never
+  executed. `get_car` accepts only `spoticar.be` car URLs.
+
+## Fragile points
+
+- **Akamai bot protection.** Requests over HTTP/1.1, or without full browser navigation headers
+  (`Sec-Fetch-*`, `Accept`, `Accept-Language`, User-Agent), get `403 Access Denied`. The server uses
+  HTTP/2 with those headers. It retries on a fresh connection when a request stalls or gets a 403.
+  If Akamai tightens its rules, every tool fails.
+- **Unstable pagination.** `last_page` differs between requests (39 vs 43 for the same query), and
+  the order shifts slightly. A full crawl can therefore miss or repeat a few cars, e.g. 426 unique
+  out of 429.
+- **Speed.** All ~429 EVs take about 40 pages, around a minute on a first search. Later searches
+  with the same filters come from the cache.
+- **HTML structure.** The parser relies on CSS classes (`vehicle-card`, `dealer-address`,
+  `key-point-value`, `equipment-item`, `pdv-label`) and on the `dataLayer` and Drupal settings JSON.
+  A site redesign breaks it.
+- **Model filter.** The model is filtered on our side only, by substring match. The site's own
+  `model` filter ignored values such as `e-208`.
+- **Sold cars.** A sold car's URL redirects to the search page. `get_car` reports that as "no longer
+  online".
+
+## Development
+
+```bash
+uv run pytest -q                    # parser tests on saved fixtures (offline)
+uv run python scripts/smoke_stdio.py  # live: tools/list + EVs within 50 km of 2590
+```
+
+## License
+
+MIT. Not affiliated with Stellantis or Spoticar.
