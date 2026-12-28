@@ -147,6 +147,7 @@ async def search_cars(
     heat_pump: bool = False,
     tow_hitch: bool = False,
     camera_360: bool = False,
+    exclude_expected: bool = False,
     limit: int = 50,
     max_pages: int = MAX_PAGES_DEFAULT,
 ) -> dict[str, Any]:
@@ -164,6 +165,7 @@ async def search_cars(
         stellantis_only: drop trade-ins of non-Stellantis brands.
         heat_pump / tow_hitch / camera_360: only cars whose title names that option ("WP", "360°",
             "trekhaak"). Many cars have it without saying so in the title: use get_car to be sure.
+        exclude_expected: leave out cars that have not arrived yet ("Verwacht" in the title).
         limit: max cars returned (sorted by distance if postcode given, else by price).
         max_pages: safety cap on result pages fetched (~11 cars per page, >=1 s each).
     """
@@ -190,6 +192,8 @@ async def search_cars(
         c = dict(c)
         c["stellantis"] = (c.get("make") or "").lower() in STELLANTIS
         if stellantis_only and not c["stellantis"]:
+            continue
+        if exclude_expected and c["expected"]:
             continue
         wanted = {"heat_pump": heat_pump, "tow_hitch": tow_hitch, "camera_360": camera_360}
         if any(on and not c["title_flags"][k] for k, on in wanted.items()):
