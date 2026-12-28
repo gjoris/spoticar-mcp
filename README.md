@@ -53,7 +53,9 @@ Example prompt: *"Electric Stellantis cars within 50 km of 2590 Berlaar, under â
   Responses are cached in memory for 30 min (`SPOTICAR_CACHE_TTL_S`). An unfiltered crawl of the
   whole stock (~5000 cars) is refused.
 - **Safety:** downloaded content is untrusted. It is only parsed with BeautifulSoup and `json`, never
-  executed. `get_car` accepts only `spoticar.be` car URLs.
+  executed. Only `https://www.spoticar.be/nl/acheter-voiture-occasion/<slug>-<id>` pages are
+  fetched for details, whether the URL comes from you, a search result or the cache. Redirects are
+  followed by hand, at most 5, and never to another host.
 
 ## Fragile points
 
