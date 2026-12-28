@@ -9,11 +9,15 @@ from __future__ import annotations
 import html
 import json
 import re
+from urllib.parse import urlsplit
 from typing import Any
 
 from bs4 import BeautifulSoup, Tag
 
 AD_ID_RE = re.compile(r"-(\d{6,})$")
+SITE_HOST = "www.spoticar.be"
+DETAIL_PREFIX = "/nl/acheter-voiture-occasion/"
+SAFE_DETAIL_RE = re.compile(r"/nl/acheter-voiture-occasion/[a-z0-9-]+-\d{6,}", re.I)
 SETTINGS_SELECTOR = {"data-drupal-selector": "drupal-settings-json"}
 
 FUEL_LABELS = {
@@ -52,6 +56,18 @@ def _float(s: Any) -> float | None:
         return float(s)
     except (TypeError, ValueError):
         return None
+
+
+def safe_detail_path(href: str) -> str | None:
+    """Return the path of a spoticar.be car page, or None if `href` points
+    anywhere else (other host, scheme, language, or odd path segments)."""
+    parts = urlsplit(href.strip())
+    if parts.scheme or parts.netloc:
+        if parts.scheme != "https" or parts.netloc.lower() != SITE_HOST:
+            return None
+    if not SAFE_DETAIL_RE.fullmatch(parts.path):
+        return None
+    return parts.path
 
 
 def ad_id_from_path(path: str) -> str | None:
@@ -93,10 +109,10 @@ def parse_card(card: Tag) -> dict[str, Any] | None:
     link = card.find("a", href=re.compile(r"/acheter-voiture-occasion/"))
     if not link:
         return None
-    path = str(link["href"]).split("?")[0]
-    ad_id = ad_id_from_path(path)
-    if not ad_id:
+    path = safe_detail_path(str(link["href"]))
+    if not path:
         return None
+    ad_id = ad_id_from_path(path)
     h3 = card.find("h3")
     version = _text(h3.find("span", class_="car-version")) if h3 else ""
     make_model = _text(h3)
