@@ -53,6 +53,7 @@ def test_flags_from_equipment_and_title():
     assert parse.equipment_flags(["Trekhaak: zonder"], "")["tow_hitch"] == (False, "equipment: Trekhaak: zonder")
     # "WP" must be a separate word, not part of e.g. "WPX"
     assert parse.equipment_flags([], "Fiat 500 WPX")["heat_pump"] == (None, None)
+    assert parse.equipment_flags([], "Opel Vivaro 13600 km")["camera_360"] == (None, None)
     assert parse.equipment_flags([], "Opel Mokka warmtepomp")["heat_pump"] == (True, "title: warmtepomp")
 
 
