@@ -59,17 +59,6 @@ def ad_id_from_path(path: str) -> str | None:
     return m.group(1) if m else None
 
 
-def parse_settings(page: str) -> dict[str, Any]:
-    soup = BeautifulSoup(page, "html.parser")
-    node = soup.find("script", attrs=SETTINGS_SELECTOR)
-    if not node or not node.string:
-        return {}
-    try:
-        return json.loads(node.string)
-    except json.JSONDecodeError:
-        return {}
-
-
 def split_dealer(name: str, city: str) -> dict[str, str]:
     """Spoticar dealer labels mix the dealer name with location bits, e.g.
     "Spoticar De Tandt Erpe-Mere" + "Erpe-Mere" or "SPOTICAR STELLANTIS & YOU
