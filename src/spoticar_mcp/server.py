@@ -7,6 +7,7 @@ import unicodedata
 from typing import Any
 
 from mcp.server import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
 from . import geo, parse
@@ -65,7 +66,7 @@ def _fuel(fuel: str | None) -> str | None:
         return None
     key = fuel.strip().lower()
     if key not in FUELS:
-        raise ValueError(f"unknown fuel {fuel!r}; use one of: elektrisch, benzine, diesel, hybrid, oplaadbare hybride, gpl")
+        raise ToolError(f"unknown fuel {fuel!r}; use one of: elektrisch, benzine, diesel, hybrid, oplaadbare hybride, gpl")
     return FUELS[key]
 
 
@@ -167,14 +168,14 @@ async def search_cars(
     if postcode:
         origin = geo.lookup(postcode)
         if origin is None:
-            raise ValueError(f"unknown Belgian postcode {postcode!r}")
+            raise ToolError(f"unknown Belgian postcode {postcode!r}")
     elif radius_km is not None:
-        raise ValueError("radius_km needs a postcode")
+        raise ToolError("radius_km needs a postcode")
 
     filters = _filters(fuel_v, make_v, price_min, price_max, year_min, km_max)
     if not filters and max_pages > 10:
         # The whole stock is ~5000 cars / ~470 pages; refuse an unfiltered crawl.
-        raise ValueError("give at least one of fuel, make, price_min/max, year_min or km_max (or max_pages <= 10)")
+        raise ToolError("give at least one of fuel, make, price_min/max, year_min or km_max (or max_pages <= 10)")
     crawl = await _crawl(filters, max(1, min(int(max_pages), 200)))
 
     model_n = _norm(model) if model else None
@@ -230,20 +231,20 @@ def _detail_path(car: str) -> str:
     if car.startswith("http"):
         m = re.match(r"https?://(www\.)?spoticar\.be(/[^?#]*)", car)
         if not m:
-            raise ValueError("only spoticar.be URLs are accepted")
+            raise ToolError("only spoticar.be URLs are accepted")
         car = m.group(2)
     if car.startswith("/"):
         if not car.startswith(DETAIL_PREFIX) or not parse.ad_id_from_path(car):
-            raise ValueError(f"not a Spoticar car page: {car!r}")
+            raise ToolError(f"not a Spoticar car page: {car!r}")
         return car
     if car.isdigit():
         if car in _paths:
             return _paths[car]
-        raise ValueError(
+        raise ToolError(
             f"car id {car} not seen in a search yet; spoticar.be needs the full URL slug. "
             "Run search_cars first or pass the car's URL."
         )
-    raise ValueError("pass a car id from search_cars or a spoticar.be car URL")
+    raise ToolError("pass a car id from search_cars or a spoticar.be car URL")
 
 
 @server.tool(annotations=READ_ONLY)
@@ -259,9 +260,9 @@ async def get_car(car: str) -> dict[str, Any]:
     try:
         final, text = await fetcher.get(path)
     except FetchError as e:
-        raise ValueError(str(e)) from e
+        raise ToolError(str(e)) from e
     if not final.startswith(DETAIL_PREFIX):
-        raise ValueError(f"car {car} is no longer online (redirected to {final}); probably sold or reserved")
+        raise ToolError(f"car {car} is no longer online (redirected to {final}); probably sold or reserved")
     return parse.parse_detail(text, final)
 
 

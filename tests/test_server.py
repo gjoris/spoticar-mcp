@@ -1,5 +1,7 @@
 import pytest
 
+from mcp.server.mcpserver.exceptions import ToolError
+
 from spoticar_mcp import server
 
 
@@ -18,16 +20,16 @@ def test_aliases():
     assert server._fuel("EV") == "elektrisch"
     assert server._fuel("phev") == "oplaadbare hybride"
     assert server._make("Citroen") == "citroën"
-    with pytest.raises(ValueError):
+    with pytest.raises(ToolError):
         server._fuel("steam")
 
 
 def test_detail_path_validation():
     url = "https://www.spoticar.be/nl/acheter-voiture-occasion/peugeot-208-x-1200360932?utm=1"
     assert server._detail_path(url) == "/nl/acheter-voiture-occasion/peugeot-208-x-1200360932"
-    with pytest.raises(ValueError):
+    with pytest.raises(ToolError):
         server._detail_path("https://evil.example/nl/acheter-voiture-occasion/x-1200360932")
-    with pytest.raises(ValueError):
+    with pytest.raises(ToolError):
         server._detail_path("/nl/verkooppunten/lier-123")
-    with pytest.raises(ValueError, match="search_cars first"):
+    with pytest.raises(ToolError, match="search_cars first"):
         server._detail_path("1299999999")
