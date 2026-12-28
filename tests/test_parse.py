@@ -55,3 +55,10 @@ def test_geo_berlaar():
     place, lat, lon = geo.lookup("2590")
     assert "Berlaar" in place
     assert 30 < geo.haversine_km(lat, lon, 50.8504, 4.3488) < 45  # Berlaar -> Brussels
+
+
+def test_geo_falls_back_to_nearest_lower_postcode_in_the_same_hundred():
+    assert geo.lookup("2591") == geo.lookup("2590")
+    assert geo.lookup(" 2590 ")[0] == geo.lookup(2590)[0]
+    assert geo.lookup("abc") is None
+    assert geo.lookup("0999") is None

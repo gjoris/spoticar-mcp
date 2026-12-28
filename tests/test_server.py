@@ -33,3 +33,10 @@ def test_detail_path_validation():
         server._detail_path("/nl/verkooppunten/lier-123")
     with pytest.raises(ToolError, match="search_cars first"):
         server._detail_path("1299999999")
+
+
+def test_main_runs_the_stdio_server(monkeypatch):
+    ran = []
+    monkeypatch.setattr(server.server, "run", lambda: ran.append(True))
+    server.main()
+    assert ran == [True]
