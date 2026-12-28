@@ -12,6 +12,8 @@ Feature: Search the Spoticar Belgium stock
       | 1200000004 | Fiat      | 500   | 500e Icon   | Elektrisch | 19000 | 20000 | 2023 | Spoticar Luik           | Luik     | 50.63 | 5.57 |
       | 1200000005 | Kia       | Niro  | EV Pulse    | Elektrisch | 25000 | 40000 | 2022 | Spoticar Test Lier      | Lier     | 51.13 | 4.57 |
       | 1200000007 | Peugeot   | 5008  | GT \| 4x4 \| WP \| 360° | Elektrisch | 44990 | 4764 | 2025 | Spoticar Barto Turnhout | Turnhout | 51.30 | 4.93 |
+      | 1200000008 | Fiat      | Grande Panda | La Prima verwacht | Diesel | 21898 | 10 | 2025 | Spoticar Test Lier | Lier | 51.13 | 4.57 |
+      | 1200000009 | Citroën   | Berlingo | BlueHDi Feel | Diesel | 17500 | 60000 | 2021 | Spoticar Test Lier | Lier | 51.13 | 4.57 |
       | 1200000006 | Peugeot   | 3008  | 1.2 Allure  | Benzine    | 20000 | 50000 | 2021 | Spoticar Test Lier      | Lier     | 51.13 | 4.57 |
 
   Scenario: Electric cars within 50 km of Berlaar, nearest first
@@ -71,6 +73,15 @@ Feature: Search the Spoticar Belgium stock
   Scenario: Only cars whose title names a heat pump
     When I search with fuel "elektrisch" and heat pump in the title
     Then I get the cars 1200000007 in that order
+
+  Scenario: Cars that have not arrived yet are flagged
+    When I search with fuel "diesel"
+    Then car 1200000008 is marked as expected
+    And car 1200000009 is not marked as expected
+
+  Scenario: Cars that have not arrived yet can be left out
+    When I search with fuel "diesel" and without expected cars
+    Then I get the cars 1200000009 in that order
 
   Scenario: Make filter accepts a spelling without accents
     When I search with fuel "elektrisch" and make "citroen"
