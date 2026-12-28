@@ -1,0 +1,214 @@
+import asyncio
+import json
+import re
+import sys
+from pathlib import Path
+
+import pytest
+from mcp import Client
+from pytest_bdd import given, parsers, then, when
+
+sys.path.insert(0, str(Path(__file__).parent))
+
+from fakesite import Car, FakeSite  # noqa: E402
+
+from spoticar_mcp import server  # noqa: E402
+from spoticar_mcp.fetch import Fetcher  # noqa: E402
+
+
+async def _no_sleep(_s):
+    return None
+
+
+@pytest.fixture
+def site(monkeypatch):
+    holder = FakeSite([])
+    fetcher = Fetcher(transport=holder.transport(), sleep=_no_sleep)
+    monkeypatch.setattr(server, "fetcher", fetcher)
+    monkeypatch.setattr(server, "_paths", {})
+    return holder
+
+
+def call(tool, args):
+    async def go():
+        async with Client(server.server) as client:
+            res = await client.call_tool(tool, args)
+            text = res.content[0].text
+            return {"error": text} if res.is_error else json.loads(text)
+
+    return asyncio.run(go())
+
+
+@pytest.fixture
+def ctx():
+    return {}
+
+
+@given("the Spoticar stock")
+def stock(site, datatable):
+    head, *rows = datatable
+    for row in rows:
+        r = dict(zip(head, row))
+        site.cars.append(
+            Car(
+                id=r["id"], make=r["make"], model=r["model"], version=r["version"], fuel=r["fuel"],
+                price=int(r["price"]), km=int(r["km"]), year=int(r["year"]), dealer=r["dealer"],
+                city=r["city"], lat=float(r["lat"]), lon=float(r["lon"]),
+            )
+        )
+
+
+# --- search_cars -----------------------------------------------------------
+
+ARG_PATTERNS = [
+    (r'fuel "([^"]*)"', lambda m: {"fuel": m.group(1)}),
+    (r'postcode "([^"]*)"', lambda m: {"postcode": m.group(1)}),
+    (r"radius (\d+)", lambda m: {"radius_km": float(m.group(1))}),
+    (r'model "([^"]*)"', lambda m: {"model": m.group(1)}),
+    (r'make "([^"]*)"', lambda m: {"make": m.group(1)}),
+    (r"limit (\d+)", lambda m: {"limit": int(m.group(1))}),
+    (r"price (\d+) to (\d+)", lambda m: {"price_min": int(m.group(1)), "price_max": int(m.group(2))}),
+    (r"year (\d+) to (\d+)", lambda m: {"year_min": int(m.group(1)), "year_max": int(m.group(2))}),
+    (r"at most (\d+) km", lambda m: {"km_max": int(m.group(1))}),
+    (r"at most (\d+) page", lambda m: {"max_pages": int(m.group(1))}),
+    (r"stellantis only", lambda m: {"stellantis_only": True}),
+]
+
+
+def parse_args(text):
+    args = {}
+    for pat, fn in ARG_PATTERNS:
+        for m in re.finditer(pat, text):
+            args.update(fn(m))
+    return args
+
+
+@given(parsers.parse('the site ignores the "{key}" filter'))
+def ignores(site, key):
+    site.ignored_filters.add(key)
+
+
+@given("the site keeps returning the first page")
+def repeat(site):
+    site.repeat_pages = True
+
+
+@given("I searched for electric cars")
+def searched(site, ctx):
+    ctx["search"] = call("search_cars", {"fuel": "elektrisch"})
+
+
+@when(parsers.re(r"I search with (?P<text>.+)"))
+def search(site, ctx, text):
+    ctx["search"] = call("search_cars", parse_args(text))
+
+
+@then(parsers.parse("I get the cars {ids} in that order"))
+def cars_in_order(ctx, ids):
+    assert "error" not in ctx["search"], ctx["search"]
+    assert [c["id"] for c in ctx["search"]["cars"]] == [i.strip() for i in ids.split(",")]
+
+
+@then(parsers.parse("I get {n:d} cars"))
+def n_cars(ctx, n):
+    assert ctx["search"]["count"] == n
+
+
+@then("every car has a distance in km")
+def has_distance(ctx):
+    assert all(isinstance(c["distance_km"], float) for c in ctx["search"]["cars"])
+    assert ctx["search"]["origin"]["postcode"] == "2590"
+
+
+@then("every car is marked as Stellantis")
+def all_stellantis(ctx):
+    assert all(c["stellantis"] for c in ctx["search"]["cars"])
+
+
+@then(parsers.parse('the site was asked for {key} "{value}"'))
+def site_asked(site, key, value):
+    name = {"fuel": "energy", "brand": "brand"}[key]
+    assert any(any(k.endswith(f"[{name}]") and v == value for k, v in u.params.multi_items()) for u in site.requests)
+
+
+@then(parsers.parse("the result reports {n:d} cars on the site"))
+def site_total(ctx, n):
+    assert ctx["search"]["site_total_for_filters"] == n
+
+
+@then(parsers.parse('the first car\'s dealer is "{name}" in "{city}"'))
+def first_dealer(ctx, name, city):
+    d = ctx["search"]["cars"][0]["dealer"]
+    assert (d["name"], d["city"]) == (name, city)
+
+
+@then(parsers.parse("at most {n:d} result pages were fetched"))
+def pages_fetched(site, n):
+    assert sum(1 for u in site.requests if u.path == "/nl/occasiewagen-kopen") <= n
+
+
+@then("the result is truncated")
+def truncated(ctx):
+    assert ctx["search"]["truncated"] is True
+
+
+@then(parsers.parse('the search fails with "{message}"'))
+def search_fails(ctx, message):
+    assert message in ctx["search"].get("error", ""), ctx["search"]
+
+
+# --- get_car ---------------------------------------------------------------
+
+
+def _car(site, car_id):
+    return next(c for c in site.cars if c.id == car_id)
+
+
+@given(parsers.parse('car {car_id} has the equipment "{items}"'))
+def equipment(site, car_id, items):
+    _car(site, car_id).equipment = [i.strip() for i in items.split(";")]
+
+
+@given(parsers.parse("car {car_id} has been sold"))
+def sold(site, car_id):
+    site.sold.add(car_id)
+
+
+@when(parsers.parse('I ask for car "{car}"'))
+def ask(site, ctx, car):
+    ctx["car"] = call("get_car", {"car": car})
+
+
+@when(parsers.parse("I ask for the URL of car {car_id}"))
+def ask_url(site, ctx, car_id):
+    ctx["car"] = call("get_car", {"car": "https://www.spoticar.be" + _car(site, car_id).path})
+
+
+@then(parsers.parse("the car has a {months:d} month warranty"))
+def warranty(ctx, months):
+    assert ctx["car"]["warranty_months"] == months, ctx["car"]
+
+
+@then(parsers.parse("the battery state of health is {pct:d} percent"))
+def soh(ctx, pct):
+    assert ctx["car"]["battery_soh_pct"] == pct
+
+
+FLAG = {"true": True, "false": False, "unknown": None}
+
+
+@then(parsers.parse("the flags are heat pump {hp}, tow hitch {tow}, 360 camera {cam}"))
+def flags(ctx, hp, tow, cam):
+    c = ctx["car"]
+    assert (c["heat_pump"], c["tow_hitch"], c["camera_360"]) == (FLAG[hp], FLAG[tow], FLAG[cam])
+
+
+@then(parsers.parse('the dealer is "{name}" at "{street}", "{postcode}" "{city}"'))
+def dealer(ctx, name, street, postcode, city):
+    d = ctx["car"]["dealer"]
+    assert (d["name"], d["street"], d["postcode"], d["city"]) == (name, street, postcode, city)
+
+
+@then(parsers.parse('the request fails with "{message}"'))
+def request_fails(ctx, message):
+    assert message in ctx["car"].get("error", ""), ctx["car"]

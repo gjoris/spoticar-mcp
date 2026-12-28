@@ -1,0 +1,69 @@
+Feature: Search the Spoticar Belgium stock
+  As a buyer around Berlaar
+  I want to search Spoticar's used cars with filters and a radius
+  So that I only see cars at dealers I am willing to visit
+
+  Background:
+    Given the Spoticar stock
+      | id         | make      | model | version     | fuel       | price | km    | year | dealer                  | city     | lat   | lon  |
+      | 1200000001 | Peugeot   | 208   | e-208 GT    | Elektrisch | 21000 | 30000 | 2022 | Spoticar Test Lier      | Lier     | 51.13 | 4.57 |
+      | 1200000002 | Opel      | Corsa | Corsa-e GS  | Elektrisch | 18000 | 45000 | 2021 | Spoticar Barto Turnhout | Turnhout | 51.30 | 4.93 |
+      | 1200000003 | Citroën   | C3    | ë-C3 Max    | Elektrisch | 23000 | 9000  | 2025 | SPOTICAR VAN ACKER      | Lokeren  | 51.10 | 3.99 |
+      | 1200000004 | Fiat      | 500   | 500e Icon   | Elektrisch | 19000 | 20000 | 2023 | Spoticar Luik           | Luik     | 50.63 | 5.57 |
+      | 1200000005 | Kia       | Niro  | EV Pulse    | Elektrisch | 25000 | 40000 | 2022 | Spoticar Test Lier      | Lier     | 51.13 | 4.57 |
+      | 1200000006 | Peugeot   | 3008  | 1.2 Allure  | Benzine    | 20000 | 50000 | 2021 | Spoticar Test Lier      | Lier     | 51.13 | 4.57 |
+
+  Scenario: Electric cars within 50 km of Berlaar, nearest first
+    When I search with fuel "elektrisch", postcode "2590" and radius 50
+    Then I get the cars 1200000001, 1200000005, 1200000002, 1200000003 in that order
+    And every car has a distance in km
+    And the site was asked for fuel "elektrisch"
+
+  Scenario: Only Stellantis brands
+    When I search with fuel "EV", postcode "2590", radius 50 and stellantis only
+    Then I get the cars 1200000001, 1200000002, 1200000003 in that order
+    And every car is marked as Stellantis
+
+  Scenario: Model filter ignores case, accents and dashes
+    When I search with fuel "elektrisch" and model "E-C3"
+    Then I get the cars 1200000003 in that order
+
+  Scenario: Price, year and mileage filters are applied even if the site ignores them
+    Given the site ignores the "max_price" filter
+    When I search with fuel "elektrisch", price 19000 to 22000, year 2022 to 2025 and at most 35000 km
+    Then I get the cars 1200000004, 1200000001 in that order
+
+  Scenario: Without a postcode results are sorted by price and limited
+    When I search with fuel "elektrisch" and limit 2
+    Then I get the cars 1200000002, 1200000004 in that order
+    And the result reports 5 cars on the site
+
+  Scenario: Make filter accepts a spelling without accents
+    When I search with fuel "elektrisch" and make "citroen"
+    Then I get the cars 1200000003 in that order
+    And the site was asked for brand "citroën"
+
+  Scenario: The dealer label is split into name and city
+    When I search with fuel "elektrisch" and make "opel"
+    Then the first car's dealer is "Spoticar Barto" in "Turnhout"
+
+  Scenario: A crawl stops when pages stop adding new cars
+    Given the site keeps returning the first page
+    When I search with fuel "elektrisch"
+    Then I get 3 cars
+    And at most 3 result pages were fetched
+
+  Scenario: The page cap marks the result as truncated
+    When I search with fuel "elektrisch" and at most 1 page
+    Then the result is truncated
+
+  Scenario Outline: Invalid searches are refused
+    When I search with <arguments>
+    Then the search fails with "<message>"
+
+    Examples:
+      | arguments                          | message                   |
+      | fuel "steam"                       | unknown fuel              |
+      | fuel "elektrisch" and postcode "9" | unknown Belgian postcode  |
+      | fuel "elektrisch" and radius 10    | radius_km needs a postcode |
+      | no filters                         | give at least one of      |
