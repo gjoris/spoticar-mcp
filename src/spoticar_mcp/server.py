@@ -14,7 +14,7 @@ from . import geo, parse
 from .fetch import Fetcher, FetchError
 
 LIST_PATH = "/nl/occasiewagen-kopen"
-DETAIL_PREFIX = "/nl/acheter-voiture-occasion/"
+DETAIL_PREFIX = parse.DETAIL_PREFIX
 MAX_PAGES_DEFAULT = 60  # ~11 cars per page
 
 STELLANTIS = {
@@ -227,23 +227,21 @@ async def search_cars(
 
 def _detail_path(car: str) -> str:
     car = car.strip()
-    if car.startswith("http"):
-        m = re.match(r"https?://(www\.)?spoticar\.be(/[^?#]*)", car)
-        if not m:
-            raise ToolError("only spoticar.be URLs are accepted")
-        car = m.group(2)
-    if car.startswith("/"):
-        if not car.startswith(DETAIL_PREFIX) or not parse.ad_id_from_path(car):
-            raise ToolError(f"not a Spoticar car page: {car!r}")
-        return car
     if car.isdigit():
-        if car in _paths:
-            return _paths[car]
-        raise ToolError(
-            f"car id {car} not seen in a search yet; spoticar.be needs the full URL slug. "
-            "Run search_cars first or pass the car's URL."
-        )
-    raise ToolError("pass a car id from search_cars or a spoticar.be car URL")
+        if car not in _paths:
+            raise ToolError(
+                f"car id {car} not seen in a search yet; spoticar.be needs the full URL slug. "
+                "Run search_cars first or pass the car's URL."
+            )
+        car = _paths[car]
+    elif car.startswith("http") and not re.match(r"https://www\.spoticar\.be/", car):
+        raise ToolError("only spoticar.be URLs are accepted")
+    elif not car.startswith(("/", "http")):
+        raise ToolError("pass a car id from search_cars or a spoticar.be car URL")
+    path = parse.safe_detail_path(car)
+    if not path:
+        raise ToolError(f"not a Spoticar car page: {car!r}")
+    return path
 
 
 @server.tool(annotations=READ_ONLY)
