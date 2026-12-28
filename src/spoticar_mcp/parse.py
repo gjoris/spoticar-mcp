@@ -178,6 +178,8 @@ def parse_card(card: Tag) -> dict[str, Any] | None:
         make = "Alfa Romeo"
     model = make_model[len(make) :].strip() if make else None
     tag_labels = [_text(t) for t in card.select(".vehicle-card-footer .vehicle-card-tags .tag")]
+    long_label = (teaser.get("presentation") or {}).get("longLabel")
+    flags = equipment_flags([], f"{make_model} {version} {long_label or ''}")
     return {
         "id": ad_id,
         "vo_id": card.get("data-vo-id"),
@@ -185,7 +187,7 @@ def parse_card(card: Tag) -> dict[str, Any] | None:
         "model": model,
         "version": version or None,
         "title": f"{make_model} {version}".strip(),
-        "long_label": (teaser.get("presentation") or {}).get("longLabel"),
+        "long_label": long_label,
         "price_eur": price,
         "km": km,
         "year": year,
@@ -198,6 +200,7 @@ def parse_card(card: Tag) -> dict[str, Any] | None:
         "warranty": warranty_txt or None,
         "warranty_months": int(wm.group(1)) if wm else None,
         "labels": [t for t in tag_labels if t],
+        "title_flags": {k: v[0] for k, v in flags.items()},
         "dealer": dealer,
         "url": "https://www.spoticar.be" + path,
     }
@@ -244,6 +247,31 @@ TOW_RE = re.compile(r"trekhaak|attelage|tow ?(bar|hook|hitch)|anhängerkupplung"
 CAM360_RE = re.compile(r"360|vision ?panoramique|surround ?view|rondomzicht|bird'?s? ?eye", re.I)
 
 
+HEAT_PUMP_TITLE_RE = re.compile(r"\bWP\b|warmtepomp|heat ?pump|pompe [àa] chaleur", re.I)
+CAM360_TITLE_RE = re.compile(r"\b360\b")
+FLAG_RULES = {
+    "heat_pump": (HEAT_PUMP_RE, HEAT_PUMP_TITLE_RE),
+    "tow_hitch": (TOW_RE, TOW_RE),
+    "camera_360": (CAM360_RE, CAM360_TITLE_RE),
+}
+
+
+def equipment_flags(items: list[str], title: str) -> dict[str, tuple[bool | None, str | None]]:
+    """(value, evidence) per option. The equipment list wins over the title;
+    the title only ever proves presence (dealers put key options in it)."""
+    out: dict[str, tuple[bool | None, str | None]] = {}
+    for key, (eq_rx, title_rx) in FLAG_RULES.items():
+        value = _flag(items, eq_rx)
+        if value is not None:
+            hit = next(i for i in items if eq_rx.search(i))
+            out[key] = (value, f"equipment: {hit}")
+        elif m := title_rx.search(title):
+            out[key] = (True, f"title: {m.group(0)}")
+        else:
+            out[key] = (None, None)
+    return out
+
+
 def _flag(items: list[str], rx: re.Pattern[str]) -> bool | None:
     hits = [i for i in items if rx.search(i)]
     if not hits:
@@ -287,6 +315,7 @@ def parse_detail(page: str, final_path: str) -> dict[str, Any]:
     if not isinstance(price, int):
         price = _int(_text(soup.select_one(".total-price-value")))
 
+    flags = equipment_flags(search_space, f"{title} {version}")
     soh = specs.get("State of health van de batterij (SOH)")
     dealer = {
         "name": None,
@@ -334,9 +363,8 @@ def parse_detail(page: str, final_path: str) -> dict[str, Any]:
         "consumption": specs.get("Elektrisch verbruik in gecombineerde cyclus"),
         "warranty": warranty_tag or warranty_raw or None,
         "warranty_months": int(wm.group(1)) if wm else None,
-        "heat_pump": _flag(search_space, HEAT_PUMP_RE),
-        "tow_hitch": _flag(search_space, TOW_RE),
-        "camera_360": _flag(search_space, CAM360_RE),
+        **{k: v[0] for k, v in flags.items()},
+        **{f"{k}_evidence": v[1] for k, v in flags.items()},
         "equipment": equipment,
         "equipment_count": len(flat),
         "specs": specs,
