@@ -221,9 +221,20 @@ async def search_cars(
         out.sort(key=lambda c: (c["distance_km"] is None, c["distance_km"] or 0, c["price_eur"] or 0))
     else:
         out.sort(key=lambda c: (c["price_eur"] is None, c["price_eur"] or 0))
+    missing = max(0, (crawl["count"] or 0) - len(crawl["cars"]))
+    warning = None
+    if missing:
+        why = (
+            "stopped at max_pages; raise it or narrow the filters"
+            if crawl["truncated"]
+            else "the site's pagination shifted during the crawl; retry later for a complete list"
+        )
+        warning = f"{missing} of the site's {crawl['count']} cars for these filters were not fetched ({why})"
     return {
         "count": len(out),
         "site_total_for_filters": crawl["count"],
+        "missing": missing,
+        "warning": warning,
         "fetched_unique": len(crawl["cars"]),
         "pages_fetched": crawl["pages"],
         "truncated": crawl["truncated"],
