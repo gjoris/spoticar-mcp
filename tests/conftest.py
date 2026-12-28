@@ -72,6 +72,9 @@ ARG_PATTERNS = [
     (r"at most (\d+) km", lambda m: {"km_max": int(m.group(1))}),
     (r"at most (\d+) page", lambda m: {"max_pages": int(m.group(1))}),
     (r"stellantis only", lambda m: {"stellantis_only": True}),
+    (r"heat pump in the title", lambda m: {"heat_pump": True}),
+    (r"tow hitch in the title", lambda m: {"tow_hitch": True}),
+    (r"360 camera in the title", lambda m: {"camera_360": True}),
 ]
 
 
@@ -216,6 +219,24 @@ FLAG = {"true": True, "false": False, "unknown": None}
 def flags(ctx, hp, tow, cam):
     c = ctx["car"]
     assert (c["heat_pump"], c["tow_hitch"], c["camera_360"]) == (FLAG[hp], FLAG[tow], FLAG[cam])
+
+
+@then(parsers.parse('the {flag} evidence is "{text}"'))
+def evidence(ctx, flag, text):
+    key = {"heat pump": "heat_pump", "tow hitch": "tow_hitch", "360 camera": "camera_360"}[flag]
+    assert ctx["car"][f"{key}_evidence"] == text, ctx["car"]
+
+
+@then(parsers.parse("the {flag} evidence is empty"))
+def evidence_empty(ctx, flag):
+    key = {"heat pump": "heat_pump", "tow hitch": "tow_hitch", "360 camera": "camera_360"}[flag]
+    assert ctx["car"][f"{key}_evidence"] is None
+
+
+@then(parsers.parse("car {car_id} has title flags heat pump {hp}, tow hitch {tow}, 360 camera {cam}"))
+def title_flags(ctx, car_id, hp, tow, cam):
+    c = next(c for c in ctx["search"]["cars"] if c["id"] == car_id)
+    assert c["title_flags"] == {"heat_pump": FLAG[hp], "tow_hitch": FLAG[tow], "camera_360": FLAG[cam]}
 
 
 @then(parsers.parse('the dealer is "{name}" at "{street}", "{postcode}" "{city}"'))

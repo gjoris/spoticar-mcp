@@ -44,6 +44,18 @@ def test_parse_detail():
     assert (dl["street"], dl["postcode"], dl["city"]) == ("BOOMSESTEENWEG 894-898", "2610", "Wilrijk")
 
 
+def test_flags_from_equipment_and_title():
+    f = parse.equipment_flags(["Bluetooth", "Trekhaak afneembaar"], "Peugeot 5008 GT | 4x4 | WP | 360°")
+    assert f["heat_pump"] == (True, "title: WP")
+    assert f["tow_hitch"] == (True, "equipment: Trekhaak afneembaar")
+    assert f["camera_360"] == (True, "title: 360")
+    assert parse.equipment_flags([], "Opel Corsa-e GS")["heat_pump"] == (None, None)
+    assert parse.equipment_flags(["Trekhaak: zonder"], "")["tow_hitch"] == (False, "equipment: Trekhaak: zonder")
+    # "WP" must be a separate word, not part of e.g. "WPX"
+    assert parse.equipment_flags([], "Fiat 500 WPX")["heat_pump"] == (None, None)
+    assert parse.equipment_flags([], "Opel Mokka warmtepomp")["heat_pump"] == (True, "title: warmtepomp")
+
+
 def test_flags():
     assert parse._flag(["Warmtepomp"], parse.HEAT_PUMP_RE) is True
     assert parse._flag(["Bluetooth"], parse.HEAT_PUMP_RE) is None
