@@ -86,6 +86,7 @@ ARG_PATTERNS = [
     (r"at most (\d+) km", lambda m: {"km_max": int(m.group(1))}),
     (r"at most (\d+) page", lambda m: {"max_pages": int(m.group(1))}),
     (r"stellantis only", lambda m: {"stellantis_only": True}),
+    (r"without expected cars", lambda m: {"exclude_expected": True}),
     (r"heat pump in the title", lambda m: {"heat_pump": True}),
     (r"tow hitch in the title", lambda m: {"tow_hitch": True}),
     (r"360 camera in the title", lambda m: {"camera_360": True}),
@@ -195,6 +196,17 @@ def missing_warn_about(ctx, n, word):
 def missing_none(ctx, n):
     assert ctx["search"]["missing"] == n
     assert ctx["search"]["warning"] is None
+
+
+@then(parsers.re(r"car (?P<car_id>\d+) is (?P<neg>not )?marked as expected"))
+def car_expected(ctx, car_id, neg):
+    c = next(c for c in ctx["search"]["cars"] if c["id"] == car_id)
+    assert c["expected"] is (not neg)
+
+
+@then(parsers.re(r"the car is (?P<neg>not )?marked as expected"))
+def detail_expected(ctx, neg):
+    assert ctx["car"]["expected"] is (not neg), ctx["car"]
 
 
 @then("the result is truncated")
