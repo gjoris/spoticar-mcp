@@ -38,6 +38,7 @@ def test_absolute_spoticar_href_is_reduced_to_its_path():
 
 def test_poisoned_cached_path_is_rejected(monkeypatch):
     monkeypatch.setattr(server, "_paths", {"1200000001": "//evil.example/nl/acheter-voiture-occasion/x-1200000001"})
+    # a tampered index file on disk is just as untrusted as a card href
     with pytest.raises(ToolError):
         server._detail_path("1200000001")
 
