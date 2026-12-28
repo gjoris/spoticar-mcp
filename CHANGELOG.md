@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-28
+
 ### Added
 - `search_cars`: filters on make, model, fuel, price, registration year, mileage, and postcode +
   radius. Distance is measured from the postcode centroid to the dealer's map pin. Also
@@ -25,3 +27,6 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 - Argument errors reach the client as `ToolError` instead of a generic failure (#1).
+
+[Unreleased]: https://github.com/gjoris/spoticar-mcp/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/gjoris/spoticar-mcp/releases/tag/v1.0.0

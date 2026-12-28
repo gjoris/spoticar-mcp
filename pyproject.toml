@@ -1,6 +1,6 @@
 [project]
 name = "spoticar-mcp"
-version = "0.1.0"
+version = "1.0.0"
 description = "Read-only MCP server (stdio) for the Spoticar Belgium used-car stock"
 readme = "README.md"
 authors = [
