@@ -38,6 +38,12 @@ Feature: Car details
     When I ask for car "1200000001"
     Then the request fails with "search_cars first"
 
+  Scenario: A bare id keeps working after a restart
+    Given I searched for electric cars
+    And the server restarts
+    When I ask for car "1200000001"
+    Then the car has a 12 month warranty
+
   Scenario: A sold car is reported as no longer online
     Given I searched for electric cars
     And car 1200000001 has been sold

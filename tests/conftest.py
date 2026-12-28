@@ -14,6 +14,7 @@ from fakesite import Car, FakeSite  # noqa: E402
 
 from spoticar_mcp import server  # noqa: E402
 from spoticar_mcp.fetch import Fetcher  # noqa: E402
+from spoticar_mcp.index import PathIndex  # noqa: E402
 
 
 async def _no_sleep(_s):
@@ -21,12 +22,18 @@ async def _no_sleep(_s):
 
 
 @pytest.fixture
-def site(monkeypatch):
+def site(monkeypatch, tmp_path):
     holder = FakeSite([])
-    fetcher = Fetcher(transport=holder.transport(), sleep=_no_sleep)
-    monkeypatch.setattr(server, "fetcher", fetcher)
-    monkeypatch.setattr(server, "_paths", {})
+    holder.index_file = tmp_path / "paths.json"
+    monkeypatch.setattr(server, "fetcher", Fetcher(transport=holder.transport(), sleep=_no_sleep))
+    monkeypatch.setattr(server, "_paths", PathIndex(holder.index_file))
     return holder
+
+
+@given("the server restarts")
+def restart(site, monkeypatch):
+    monkeypatch.setattr(server, "fetcher", Fetcher(transport=site.transport(), sleep=_no_sleep))
+    monkeypatch.setattr(server, "_paths", PathIndex(site.index_file))
 
 
 def call(tool, args):
