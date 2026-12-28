@@ -11,8 +11,8 @@ It scrapes the public website politely. It does not log in, post forms or reserv
 
 | Tool | What it does |
 |---|---|
-| `search_cars` | Searches by `make`, `model`, `fuel`, `price_min`/`price_max`, `year_min`/`year_max`, `km_max`, and `postcode` + `radius_km`. `stellantis_only` drops other brands. `heat_pump`, `tow_hitch` and `camera_360` keep only cars whose title names that option. Each car has `title_flags`. Results are sorted by distance (with a postcode) or by price. |
-| `get_car` | Details for one car: equipment list, `heat_pump` / `tow_hitch` / `camera_360` flags with `*_evidence`, battery state of health, WLTP range, warranty (`warranty_months`, 12 or 24), and the dealer's street address and coordinates. |
+| `search_cars` | Searches by `make`, `model`, `fuel`, `price_min`/`price_max`, `year_min`/`year_max`, `km_max`, and `postcode` + `radius_km`. `stellantis_only` drops other brands. `heat_pump`, `tow_hitch` and `camera_360` keep only cars whose title names that option. Each car has `title_flags` and `expected`, which is true when the title says the car hasn't arrived yet ("Verwacht"). `exclude_expected` leaves those cars out. Results are sorted by distance (with a postcode) or by price. |
+| `get_car` | Details for one car: `expected`, equipment list, `heat_pump` / `tow_hitch` / `camera_360` flags with `*_evidence`, battery state of health, WLTP range, warranty (`warranty_months`, 12 or 24), and the dealer's street address and coordinates. |
 
 `get_car` takes an id that `search_cars` returned or a full `spoticar.be` car URL. The site needs the
 URL slug, so every search stores id → path in `~/.cache/spoticar-mcp/paths.json`. You can move it
