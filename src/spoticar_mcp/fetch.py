@@ -34,6 +34,7 @@ BROWSER_HEADERS = {
 }
 MIN_INTERVAL_S = float(os.environ.get("SPOTICAR_MIN_INTERVAL_S", "1.2"))
 CACHE_TTL_S = float(os.environ.get("SPOTICAR_CACHE_TTL_S", "1800"))
+MAX_REDIRECTS = 5
 MAX_BYTES = 10 * 1024 * 1024  # list pages are ~50 kB, home ~1 MB
 
 
@@ -54,6 +55,7 @@ class Fetcher:
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
     ) -> None:
         self.base_url = base_url
+        self._host = httpx.URL(base_url).host
         self._transport = transport
         self._min_interval = max(1.0, min_interval)
         self._ttl = cache_ttl
@@ -73,7 +75,7 @@ class Fetcher:
                 transport=self._transport,
                 headers=BROWSER_HEADERS,
                 timeout=httpx.Timeout(20.0, connect=10.0),
-                follow_redirects=True,
+                follow_redirects=False,
             )
         return self._client
 
@@ -105,6 +107,16 @@ class Fetcher:
             if hit := self._cached(key):
                 return hit
             resp = await self._request(url, key)
+            redirects = 0
+            while resp.is_redirect:
+                if redirects == MAX_REDIRECTS:
+                    raise FetchError(f"too many redirects for {key}")
+                # Follow redirects by hand so they can never leave the site.
+                nxt = resp.url.join(resp.headers["Location"])
+                if nxt.scheme != "https" or nxt.host != self._host:
+                    raise FetchError(f"redirect off www.spoticar.be refused for {key}")
+                resp = await self._request(nxt, key)
+                redirects += 1
             if resp.status_code == 404:
                 raise FetchError(f"not found: {key}")
             if resp.status_code == 403:
