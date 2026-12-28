@@ -11,17 +11,18 @@ Feature: Search the Spoticar Belgium stock
       | 1200000003 | Citroën   | C3    | ë-C3 Max    | Elektrisch | 23000 | 9000  | 2025 | SPOTICAR VAN ACKER      | Lokeren  | 51.10 | 3.99 |
       | 1200000004 | Fiat      | 500   | 500e Icon   | Elektrisch | 19000 | 20000 | 2023 | Spoticar Luik           | Luik     | 50.63 | 5.57 |
       | 1200000005 | Kia       | Niro  | EV Pulse    | Elektrisch | 25000 | 40000 | 2022 | Spoticar Test Lier      | Lier     | 51.13 | 4.57 |
+      | 1200000007 | Peugeot   | 5008  | GT \| 4x4 \| WP \| 360° | Elektrisch | 44990 | 4764 | 2025 | Spoticar Barto Turnhout | Turnhout | 51.30 | 4.93 |
       | 1200000006 | Peugeot   | 3008  | 1.2 Allure  | Benzine    | 20000 | 50000 | 2021 | Spoticar Test Lier      | Lier     | 51.13 | 4.57 |
 
   Scenario: Electric cars within 50 km of Berlaar, nearest first
     When I search with fuel "elektrisch", postcode "2590" and radius 50
-    Then I get the cars 1200000001, 1200000005, 1200000002, 1200000003 in that order
+    Then I get the cars 1200000001, 1200000005, 1200000002, 1200000007, 1200000003 in that order
     And every car has a distance in km
     And the site was asked for fuel "elektrisch"
 
   Scenario: Only Stellantis brands
     When I search with fuel "EV", postcode "2590", radius 50 and stellantis only
-    Then I get the cars 1200000001, 1200000002, 1200000003 in that order
+    Then I get the cars 1200000001, 1200000002, 1200000007, 1200000003 in that order
     And every car is marked as Stellantis
 
   Scenario: Model filter ignores case, accents and dashes
@@ -42,20 +43,29 @@ Feature: Search the Spoticar Belgium stock
       | filter                | cars                               |
       | price 22000 to 30000  | 1200000003, 1200000005             |
       | price 0 to 19500      | 1200000002, 1200000004             |
-      | year 2023 to 2030     | 1200000004, 1200000003             |
+      | year 2023 to 2030     | 1200000004, 1200000003, 1200000007 |
       | year 2000 to 2022     | 1200000002, 1200000001, 1200000005 |
-      | at most 25000 km      | 1200000004, 1200000003             |
+      | at most 25000 km      | 1200000004, 1200000003, 1200000007 |
       | make "kia"            | 1200000005                         |
 
   Scenario: The crawl stops at the last page when the site over-reports its count
     Given the site reports 2 more cars than it shows
     When I search with fuel "elektrisch"
-    Then I get 5 cars
+    Then I get 6 cars
 
   Scenario: Without a postcode results are sorted by price and limited
     When I search with fuel "elektrisch" and limit 2
     Then I get the cars 1200000002, 1200000004 in that order
-    And the result reports 5 cars on the site
+    And the result reports 6 cars on the site
+
+  Scenario: Options named in the title are flagged in search results
+    When I search with fuel "elektrisch" and make "peugeot"
+    Then car 1200000007 has title flags heat pump true, tow hitch unknown, 360 camera true
+    And car 1200000001 has title flags heat pump unknown, tow hitch unknown, 360 camera unknown
+
+  Scenario: Only cars whose title names a heat pump
+    When I search with fuel "elektrisch" and heat pump in the title
+    Then I get the cars 1200000007 in that order
 
   Scenario: Make filter accepts a spelling without accents
     When I search with fuel "elektrisch" and make "citroen"

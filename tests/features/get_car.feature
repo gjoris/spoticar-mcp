@@ -7,6 +7,7 @@ Feature: Car details
     Given the Spoticar stock
       | id         | make    | model | version  | fuel       | price | km    | year | dealer             | city | lat   | lon  |
       | 1200000001 | Peugeot | 208   | e-208 GT | Elektrisch | 21000 | 30000 | 2022 | Spoticar Test Lier | Lier | 51.13 | 4.57 |
+      | 1200000002 | Peugeot | 5008  | GT \| 360° \| WP | Elektrisch | 40900 | 10000 | 2026 | Spoticar Barto Turnhout | Turnhout | 51.30 | 4.93 |
     And car 1200000001 has the equipment "Warmtepomp; Trekhaak afneembaar; Bluetooth"
 
   Scenario: Details of a car found by search
@@ -16,6 +17,18 @@ Feature: Car details
     And the battery state of health is 95 percent
     And the flags are heat pump true, tow hitch true, 360 camera unknown
     And the dealer is "Spoticar Test" at "TESTSTRAAT 1", "2500" "Lier"
+
+  Scenario: Flags say where they come from
+    Given I searched for electric cars
+    When I ask for car "1200000001"
+    Then the heat pump evidence is "equipment: Warmtepomp"
+    And the 360 camera evidence is empty
+
+  Scenario: Options named only in the title still count
+    Given I searched for electric cars
+    When I ask for car "1200000002"
+    Then the flags are heat pump true, tow hitch unknown, 360 camera true
+    And the heat pump evidence is "title: WP"
 
   Scenario: A car URL works without a prior search
     When I ask for the URL of car 1200000001
