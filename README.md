@@ -68,9 +68,10 @@ Example prompt: *"Electric Stellantis cars within 50 km of 2590 Berlaar, under â
   (`Sec-Fetch-*`, `Accept`, `Accept-Language`, User-Agent), get `403 Access Denied`. The server uses
   HTTP/2 with those headers. It retries on a fresh connection when a request stalls or gets a 403.
   If Akamai tightens its rules, every tool fails.
-- **Unstable pagination.** `last_page` differs between requests (39 vs 43 for the same query), and
-  the order shifts slightly. A full crawl can therefore miss or repeat a few cars, e.g. 426 unique
-  out of 429.
+- **Unstable pagination.** `last_page` differs between requests (39 vs 43 for the same query). Without a
+  fixed sort, the order also shifted and a crawl got 426 unique cars out of 429. The server always
+  sorts by `price_asc`, and a live run then got 429/429. If cars are still missed, `search_cars`
+  says so in `missing` and `warning`.
 - **Speed.** All ~429 EVs take about 40 pages, around a minute on a first search. Later searches
   with the same filters come from the cache.
 - **HTML structure.** The parser relies on CSS classes (`vehicle-card`, `dealer-address`,
