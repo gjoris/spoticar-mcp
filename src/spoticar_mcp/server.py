@@ -12,6 +12,7 @@ from mcp.types import ToolAnnotations
 
 from . import geo, parse
 from .fetch import Fetcher, FetchError
+from .index import PathIndex
 
 LIST_PATH = "/nl/occasiewagen-kopen"
 DETAIL_PREFIX = parse.DETAIL_PREFIX
@@ -40,7 +41,7 @@ READ_ONLY = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotent
 
 fetcher = Fetcher()
 # ad id -> detail path, learned from search results (the slug is required).
-_paths: dict[str, str] = {}
+_paths = PathIndex()
 
 server = MCPServer(
     name="spoticar",
@@ -183,9 +184,9 @@ async def search_cars(
     crawl = await _crawl(filters, max(1, min(int(max_pages), 200)))
 
     model_n = _norm(model) if model else None
+    _paths.update({c["id"]: c["url"].removeprefix("https://www.spoticar.be") for c in crawl["cars"]})
     out = []
     for c in crawl["cars"]:
-        _paths[c["id"]] = c["url"].removeprefix("https://www.spoticar.be")
         c = dict(c)
         c["stellantis"] = (c.get("make") or "").lower() in STELLANTIS
         if stellantis_only and not c["stellantis"]:
@@ -236,12 +237,13 @@ async def search_cars(
 def _detail_path(car: str) -> str:
     car = car.strip()
     if car.isdigit():
-        if car not in _paths:
+        known = _paths.get(car)
+        if known is None:
             raise ToolError(
                 f"car id {car} not seen in a search yet; spoticar.be needs the full URL slug. "
                 "Run search_cars first or pass the car's URL."
             )
-        car = _paths[car]
+        car = known
     elif car.startswith("http") and not re.match(r"https://www\.spoticar\.be/", car):
         raise ToolError("only spoticar.be URLs are accepted")
     elif not car.startswith(("/", "http")):
