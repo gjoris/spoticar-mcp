@@ -13,6 +13,7 @@ from __future__ import annotations
 import asyncio
 import os
 import time
+from collections.abc import Awaitable, Callable
 
 import httpx
 
@@ -31,7 +32,7 @@ BROWSER_HEADERS = {
     "Sec-Fetch-User": "?1",
     "Upgrade-Insecure-Requests": "1",
 }
-MIN_INTERVAL_S = max(1.0, float(os.environ.get("SPOTICAR_MIN_INTERVAL_S", "1.2")))
+MIN_INTERVAL_S = float(os.environ.get("SPOTICAR_MIN_INTERVAL_S", "1.2"))
 CACHE_TTL_S = float(os.environ.get("SPOTICAR_CACHE_TTL_S", "1800"))
 MAX_BYTES = 10 * 1024 * 1024  # list pages are ~50 kB, home ~1 MB
 
@@ -41,18 +42,35 @@ class FetchError(RuntimeError):
 
 
 class Fetcher:
-    def __init__(self, base_url: str = BASE_URL) -> None:
+    def __init__(
+        self,
+        base_url: str = BASE_URL,
+        *,
+        transport: httpx.AsyncBaseTransport | None = None,
+        min_interval: float = MIN_INTERVAL_S,
+        cache_ttl: float = CACHE_TTL_S,
+        max_bytes: int = MAX_BYTES,
+        clock: Callable[[], float] = time.monotonic,
+        sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+    ) -> None:
         self.base_url = base_url
+        self._transport = transport
+        self._min_interval = max(1.0, min_interval)
+        self._ttl = cache_ttl
+        self._max_bytes = max_bytes
+        self._clock = clock
+        self._sleep = sleep
         self._client: httpx.AsyncClient | None = None
         self._lock = asyncio.Lock()
-        self._last = 0.0
+        self._last: float | None = None
         self._cache: dict[str, tuple[float, str, str]] = {}
 
     def _get_client(self) -> httpx.AsyncClient:
         if self._client is None:
             self._client = httpx.AsyncClient(
                 base_url=self.base_url,
-                http2=True,
+                http2=self._transport is None,
+                transport=self._transport,
                 headers=BROWSER_HEADERS,
                 timeout=httpx.Timeout(20.0, connect=10.0),
                 follow_redirects=True,
@@ -60,58 +78,67 @@ class Fetcher:
         return self._client
 
     async def _reset_client(self) -> None:
-        if self._client is not None:
-            try:
-                await self._client.aclose()
-            except Exception:
-                pass
-            self._client = None
+        client = self._get_client()
+        self._client = None
+        await client.aclose()
+
+    def _cached(self, key: str) -> tuple[str, str] | None:
+        hit = self._cache.get(key)
+        if hit and self._clock() - hit[0] < self._ttl:
+            return hit[1], hit[2]
+        return None
+
+    async def _throttle(self) -> None:
+        if self._last is not None:
+            wait = self._min_interval - (self._clock() - self._last)
+            if wait > 0:
+                await self._sleep(wait)
 
     async def get(self, path: str, params: dict[str, str] | None = None) -> tuple[str, str]:
-        """Return (final_url_path, text). Raises FetchError on non-200."""
+        """Return (final_url_path_with_query, text). Raises FetchError on failure."""
         url = httpx.URL(path, params=params or {})
         key = str(url)
-        hit = self._cache.get(key)
-        if hit and time.monotonic() - hit[0] < CACHE_TTL_S:
-            return hit[1], hit[2]
+        if hit := self._cached(key):
+            return hit
         async with self._lock:
-            hit = self._cache.get(key)
-            if hit and time.monotonic() - hit[0] < CACHE_TTL_S:
-                return hit[1], hit[2]
-            resp = None
-            for attempt in range(3):
-                wait = MIN_INTERVAL_S - (time.monotonic() - self._last)
-                if wait > 0:
-                    await asyncio.sleep(wait)
-                try:
-                    resp = await self._get_client().get(url)
-                except httpx.TransportError as e:
-                    # Akamai sometimes stalls a reused HTTP/2 connection;
-                    # drop it and retry on a fresh one.
-                    await self._reset_client()
-                    if attempt == 2:
-                        raise FetchError(f"{type(e).__name__} for {key}") from e
-                    await asyncio.sleep(2.0 * (attempt + 1))
-                    continue
-                finally:
-                    self._last = time.monotonic()
-                # Akamai occasionally answers 403 to an otherwise accepted
-                # client; a slower retry on a fresh connection usually works.
-                if resp.status_code in (403, 429, 503) and attempt < 2:
-                    await self._reset_client()
-                    await asyncio.sleep(3.0 * (attempt + 1))
-                    continue
-                break
-            assert resp is not None
+            # Another task may have fetched the same URL while we waited.
+            if hit := self._cached(key):
+                return hit
+            resp = await self._request(url, key)
             if resp.status_code == 404:
                 raise FetchError(f"not found: {key}")
             if resp.status_code == 403:
                 raise FetchError(f"blocked by spoticar.be (HTTP 403, Akamai) for {key}")
             if resp.status_code != 200:
                 raise FetchError(f"HTTP {resp.status_code} for {key}")
-            if len(resp.content) > MAX_BYTES:
+            if len(resp.content) > self._max_bytes:
                 raise FetchError(f"response too large for {key}")
             final_path = resp.url.raw_path.decode("ascii", "replace")
-            text = resp.text
-            self._cache[key] = (time.monotonic(), final_path, text)
-            return final_path, text
+            self._cache[key] = (self._clock(), final_path, resp.text)
+            return final_path, resp.text
+
+    async def _request(self, url: httpx.URL, key: str) -> httpx.Response:
+        attempt = 0
+        while True:
+            await self._throttle()
+            try:
+                resp = await self._get_client().get(url)
+            except httpx.TransportError as e:
+                # Akamai sometimes stalls a reused HTTP/2 connection;
+                # drop it and retry on a fresh one.
+                self._last = self._clock()
+                await self._reset_client()
+                if attempt == 2:
+                    raise FetchError(f"{type(e).__name__} for {key}") from e
+                attempt += 1
+                await self._sleep(2.0 * attempt)
+                continue
+            self._last = self._clock()
+            # Akamai occasionally refuses an otherwise accepted client; a
+            # slower retry on a fresh connection usually works.
+            if resp.status_code in (403, 429, 503) and attempt < 2:
+                await self._reset_client()
+                attempt += 1
+                await self._sleep(3.0 * attempt)
+                continue
+            return resp
