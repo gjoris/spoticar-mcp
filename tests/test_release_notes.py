@@ -51,3 +51,21 @@ def test_main_writes_notes_for_the_tag(tmp_path, capsys):
     (tmp_path / "pyproject.toml").write_text('[project]\nname = "x"\nversion = "1.0.0"\n')
     release_notes.main(["v1.0.0", str(tmp_path)])
     assert capsys.readouterr().out.strip() == "### Added\n- First stable release."
+
+
+def test_runs_as_a_script(tmp_path, capsys, monkeypatch):
+    import runpy
+
+    (tmp_path / "CHANGELOG.md").write_text(CHANGELOG)
+    (tmp_path / "pyproject.toml").write_text('[project]\nname = "x"\nversion = "0.1.0"\n')
+    monkeypatch.setattr("sys.argv", ["release_notes.py", "v0.1.0", str(tmp_path)])
+    runpy.run_path(str(Path(__file__).parents[1] / "scripts" / "release_notes.py"), run_name="__main__")
+    assert capsys.readouterr().out.strip() == "- Prototype."
+
+
+def test_defaults_to_the_current_directory(tmp_path, capsys, monkeypatch):
+    (tmp_path / "CHANGELOG.md").write_text(CHANGELOG)
+    (tmp_path / "pyproject.toml").write_text('[project]\nname = "x"\nversion = "1.0.0"\n')
+    monkeypatch.chdir(tmp_path)
+    release_notes.main(["v1.0.0"])
+    assert "First stable release." in capsys.readouterr().out
