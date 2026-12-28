@@ -112,8 +112,7 @@ async def _crawl(filters: dict[str, str], max_pages: int) -> dict[str, Any]:
         if page == 1:
             count = data["count"]
             applied = data["applied_filters"]
-        if isinstance(data["last_page"], int):
-            last_page = max(last_page, data["last_page"])
+        last_page = max(last_page, data["last_page"] or 1)
         new = 0
         for c in data["cards"]:
             if c["id"] not in cars:
@@ -268,7 +267,3 @@ async def get_car(car: str) -> dict[str, Any]:
 
 def main() -> None:
     server.run()
-
-
-if __name__ == "__main__":
-    main()
