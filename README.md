@@ -77,9 +77,16 @@ Example prompt: *"Electric Stellantis cars within 50 km of 2590 Berlaar, under â
 ## Development
 
 ```bash
-uv run pytest -q                    # parser tests on saved fixtures (offline)
+uv run pytest -q                      # offline: unit tests + BDD scenarios, 100% line+branch gate
 uv run python scripts/smoke_stdio.py  # live: tools/list + EVs within 50 km of 2590
 ```
+
+- Behaviour is specified as Gherkin scenarios in `tests/features/` (pytest-bdd). The steps call
+  the tools through a real in-memory MCP client against a fake spoticar.be (`tests/fakesite.py`,
+  served with `httpx.MockTransport`).
+- Parsers are also tested on real pages saved in `tests/fixtures/`. Third-party API keys in them
+  are redacted.
+- `pytest` fails below 100% line or branch coverage (`--cov-fail-under=100`, `--cov-branch`).
 
 ## License
 
