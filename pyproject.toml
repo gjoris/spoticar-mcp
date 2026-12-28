@@ -1,0 +1,27 @@
+[project]
+name = "spoticar-mcp"
+version = "0.1.0"
+description = "Read-only MCP server (stdio) for the Spoticar Belgium used-car stock"
+readme = "README.md"
+authors = [
+    { name = "Geroen Joris", email = "1208731+gjoris@users.noreply.github.com" }
+]
+requires-python = ">=3.12"
+license = "MIT"
+dependencies = [
+    "beautifulsoup4>=4.15.0",
+    "httpx[http2]>=0.29.0",
+    "mcp>=2.4.1",
+]
+
+[project.scripts]
+spoticar-mcp = "spoticar_mcp.server:main"
+
+[build-system]
+requires = ["uv_build>=0.9.5,<0.10.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
