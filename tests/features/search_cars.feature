@@ -33,6 +33,25 @@ Feature: Search the Spoticar Belgium stock
     When I search with fuel "elektrisch", price 19000 to 22000, year 2022 to 2025 and at most 35000 km
     Then I get the cars 1200000004, 1200000001 in that order
 
+  Scenario Outline: Each filter is re-checked locally when the site ignores it
+    Given the site ignores every filter except fuel
+    When I search with fuel "elektrisch" and <filter>
+    Then I get the cars <cars> in that order
+
+    Examples:
+      | filter                | cars                               |
+      | price 22000 to 30000  | 1200000003, 1200000005             |
+      | price 0 to 19500      | 1200000002, 1200000004             |
+      | year 2023 to 2030     | 1200000004, 1200000003             |
+      | year 2000 to 2022     | 1200000002, 1200000001, 1200000005 |
+      | at most 25000 km      | 1200000004, 1200000003             |
+      | make "kia"            | 1200000005                         |
+
+  Scenario: The crawl stops at the last page when the site over-reports its count
+    Given the site reports 2 more cars than it shows
+    When I search with fuel "elektrisch"
+    Then I get 5 cars
+
   Scenario: Without a postcode results are sorted by price and limited
     When I search with fuel "elektrisch" and limit 2
     Then I get the cars 1200000002, 1200000004 in that order
@@ -48,9 +67,10 @@ Feature: Search the Spoticar Belgium stock
     Then the first car's dealer is "Spoticar Barto" in "Turnhout"
 
   Scenario: A crawl stops when pages stop adding new cars
-    Given the site keeps returning the first page
+    Given the site shows 1 car per page
+    And the site keeps returning the first page
     When I search with fuel "elektrisch"
-    Then I get 3 cars
+    Then I get 1 cars
     And at most 3 result pages were fetched
 
   Scenario: The page cap marks the result as truncated

@@ -88,6 +88,21 @@ def ignores(site, key):
     site.ignored_filters.add(key)
 
 
+@given(parsers.parse("the site shows {n:d} car per page"))
+def page_size(site, n):
+    site.page_size = n
+
+
+@given("the site ignores every filter except fuel")
+def ignores_all_but_fuel(site):
+    site.ignored_filters |= {"brand", "min_price", "max_price", "min_year", "max_km"}
+
+
+@given(parsers.parse("the site reports {n:d} more cars than it shows"))
+def over_reports(site, n):
+    site.count_offset = n
+
+
 @given("the site keeps returning the first page")
 def repeat(site):
     site.repeat_pages = True

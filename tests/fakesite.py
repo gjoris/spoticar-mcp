@@ -179,6 +179,7 @@ class FakeSite:
         self.page_size = page_size
         self.ignored_filters: set[str] = set()
         self.repeat_pages = False
+        self.count_offset = 0
         self.sold: set[str] = set()
         self.requests: list[httpx.URL] = []
 
@@ -216,7 +217,7 @@ class FakeSite:
             last = max(1, -(-len(stock) // self.page_size))
             start = 0 if self.repeat_pages else (page - 1) * self.page_size
             chunk = stock[start : start + self.page_size]
-            return httpx.Response(200, text=list_html(chunk, len(stock), page, last, filters))
+            return httpx.Response(200, text=list_html(chunk, len(stock) + self.count_offset, page, last, filters))
         if path.startswith(DETAIL) and path.endswith("-1299999999"):
             return httpx.Response(404, text="gone")
         if path.startswith(DETAIL):
