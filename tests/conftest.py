@@ -21,6 +21,13 @@ async def _no_sleep(_s):
     return None
 
 
+@pytest.fixture(autouse=True)
+def private_index(monkeypatch, tmp_path):
+    """No test may read or write the user's real ~/.cache index."""
+    monkeypatch.setenv("SPOTICAR_MCP_CACHE_DIR", str(tmp_path / "cache"))
+    monkeypatch.setattr(server, "_paths", PathIndex(tmp_path / "cache" / "paths.json"))
+
+
 @pytest.fixture
 def site(monkeypatch, tmp_path):
     holder = FakeSite([])
