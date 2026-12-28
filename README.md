@@ -11,14 +11,17 @@ It scrapes the public website politely. It does not log in, post forms or reserv
 
 | Tool | What it does |
 |---|---|
-| `search_cars` | Searches by `make`, `model`, `fuel`, `price_min`/`price_max`, `year_min`/`year_max`, `km_max`, and `postcode` + `radius_km`. `stellantis_only` drops other brands. Results are sorted by distance (with a postcode) or by price. |
-| `get_car` | Details for one car: equipment list, `heat_pump` / `tow_hitch` / `camera_360` flags, battery state of health, WLTP range, warranty (`warranty_months`, 12 or 24), and the dealer's street address and coordinates. |
+| `search_cars` | Searches by `make`, `model`, `fuel`, `price_min`/`price_max`, `year_min`/`year_max`, `km_max`, and `postcode` + `radius_km`. `stellantis_only` drops other brands. `heat_pump`, `tow_hitch` and `camera_360` keep only cars whose title names that option. Each car has `title_flags`. Results are sorted by distance (with a postcode) or by price. |
+| `get_car` | Details for one car: equipment list, `heat_pump` / `tow_hitch` / `camera_360` flags with `*_evidence`, battery state of health, WLTP range, warranty (`warranty_months`, 12 or 24), and the dealer's street address and coordinates. |
 
 `get_car` takes an id that `search_cars` returned or a full `spoticar.be` car URL. The site needs the
 URL slug, so a bare id only works after a search in the same session.
 
-In the equipment flags, `true` means the item is in the dealer's equipment list. `null` means it isn't
-listed, which says nothing about whether the car has it. Dealers often list only a few items.
+In the equipment flags, `true` means the equipment list or the title names the option. The
+`*_evidence` field says which, e.g. `"equipment: Warmtepomp"` or `"title: WP"`. `false` means the
+equipment list explicitly says it is absent. `null` means the option isn't mentioned, which says
+nothing about whether the car has it. Dealers often list only a few items but put key options in
+the title (`… | 4x4 | WP | 360°`).
 
 ## Install
 
