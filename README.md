@@ -1,5 +1,12 @@
 # spoticar-mcp
 
+[![ci](https://github.com/gjoris/spoticar-mcp/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/gjoris/spoticar-mcp/actions/workflows/ci.yml?query=branch%3Amain)
+[![release workflow](https://github.com/gjoris/spoticar-mcp/actions/workflows/release.yml/badge.svg)](https://github.com/gjoris/spoticar-mcp/actions/workflows/release.yml)
+[![latest release](https://img.shields.io/github/v/release/gjoris/spoticar-mcp?sort=semver)](https://github.com/gjoris/spoticar-mcp/releases/latest)
+[![coverage](https://img.shields.io/badge/coverage-100%25%20line%20%2B%20branch-brightgreen)](CONTRIBUTING.md#how-we-work-tdd-and-bdd)
+[![python](https://img.shields.io/badge/python-3.12%2B-blue?logo=python&logoColor=white)](pyproject.toml)
+[![license: MIT](https://img.shields.io/github/license/gjoris/spoticar-mcp)](LICENSE)
+
 A read-only [MCP](https://modelcontextprotocol.io) server (stdio) for the used-car stock of
 [Spoticar Belgium](https://www.spoticar.be/nl), the used-car programme of Stellantis (Peugeot, Opel,
 Citroën, DS, Jeep, Fiat, Alfa Romeo, Lancia, Leapmotor, Abarth). Spoticar dealers also list trade-ins
