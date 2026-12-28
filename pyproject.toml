@@ -24,4 +24,14 @@ build-backend = "uv_build"
 [dependency-groups]
 dev = [
     "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "pytest-bdd>=9.0.1",
+    "pytest-cov>=7.1.0",
 ]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+addopts = "--cov=spoticar_mcp --cov-branch --cov-report=term-missing --cov-fail-under=100"
+
+[tool.coverage.run]
+source = ["spoticar_mcp"]
