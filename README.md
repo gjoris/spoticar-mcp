@@ -96,6 +96,9 @@ uv run python scripts/smoke_stdio.py  # live: tools/list + EVs within 50 km of 2
   are redacted.
 - `pytest` fails below 100% line or branch coverage (`--cov-fail-under=100`, `--cov-branch`).
 
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the TDD/BDD workflow and the release process, and
+[CHANGELOG.md](CHANGELOG.md) for what changed.
+
 ## License
 
 MIT. Not affiliated with Stellantis or Spoticar.
