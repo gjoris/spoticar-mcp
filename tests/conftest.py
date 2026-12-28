@@ -179,6 +179,24 @@ def pages_fetched(site, n):
     assert sum(1 for u in site.requests if u.path == "/nl/occasiewagen-kopen") <= n
 
 
+@then(parsers.parse("the result reports {n:d} missing cars with a warning"))
+def missing_warn(ctx, n):
+    assert ctx["search"]["missing"] == n
+    assert str(n) in ctx["search"]["warning"]
+
+
+@then(parsers.parse("the result reports {n:d} missing cars with a warning about {word}"))
+def missing_warn_about(ctx, n, word):
+    assert ctx["search"]["missing"] == n
+    assert word in ctx["search"]["warning"]
+
+
+@then(parsers.parse("the result reports {n:d} missing cars without a warning"))
+def missing_none(ctx, n):
+    assert ctx["search"]["missing"] == n
+    assert ctx["search"]["warning"] is None
+
+
 @then("the result is truncated")
 def truncated(ctx):
     assert ctx["search"]["truncated"] is True

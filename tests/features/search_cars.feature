@@ -52,6 +52,11 @@ Feature: Search the Spoticar Belgium stock
     Given the site reports 2 more cars than it shows
     When I search with fuel "elektrisch"
     Then I get 6 cars
+    And the result reports 2 missing cars with a warning
+
+  Scenario: A complete crawl reports nothing missing
+    When I search with fuel "elektrisch"
+    Then the result reports 0 missing cars without a warning
 
   Scenario: Without a postcode results are sorted by price and limited
     When I search with fuel "elektrisch" and limit 2
@@ -86,6 +91,7 @@ Feature: Search the Spoticar Belgium stock
   Scenario: The page cap marks the result as truncated
     When I search with fuel "elektrisch" and at most 1 page
     Then the result is truncated
+    And the result reports 3 missing cars with a warning about max_pages
 
   Scenario Outline: Invalid searches are refused
     When I search with <arguments>
