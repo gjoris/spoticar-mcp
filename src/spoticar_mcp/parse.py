@@ -201,6 +201,7 @@ def parse_card(card: Tag) -> dict[str, Any] | None:
         "warranty_months": int(wm.group(1)) if wm else None,
         "labels": [t for t in tag_labels if t],
         "title_flags": {k: v[0] for k, v in flags.items()},
+        "expected": is_expected(f"{version} {long_label or ''}"),
         "dealer": dealer,
         "url": "https://www.spoticar.be" + path,
     }
@@ -245,6 +246,14 @@ def _datalayer(page: str) -> dict[str, Any]:
 HEAT_PUMP_RE = re.compile(r"warmtepomp|pompe [àa] chaleur|heat ?pump|w[äa]rmepumpe", re.I)
 TOW_RE = re.compile(r"trekhaak|attelage|tow ?(bar|hook|hitch)|anhängerkupplung", re.I)
 CAM360_RE = re.compile(r"360|vision ?panoramique|surround ?view|rondomzicht|bird'?s? ?eye", re.I)
+
+
+EXPECTED_RE = re.compile(r"\bverwacht\b|\bin aankomst\b|\ben arrivage\b|\bbient[ôo]t disponible\b", re.I)
+
+
+def is_expected(text: str) -> bool:
+    """Dealers mark cars that have not arrived yet in the title ("... GS Verwacht")."""
+    return bool(EXPECTED_RE.search(text))
 
 
 HEAT_PUMP_TITLE_RE = re.compile(r"\bWP\b|warmtepomp|heat ?pump|pompe [àa] chaleur", re.I)
@@ -363,6 +372,7 @@ def parse_detail(page: str, final_path: str) -> dict[str, Any]:
         "consumption": specs.get("Elektrisch verbruik in gecombineerde cyclus"),
         "warranty": warranty_tag or warranty_raw or None,
         "warranty_months": int(wm.group(1)) if wm else None,
+        "expected": is_expected(version),
         **{k: v[0] for k, v in flags.items()},
         **{f"{k}_evidence": v[1] for k, v in flags.items()},
         "equipment": equipment,
